@@ -265,6 +265,19 @@ export async function fetchDailyLogsInRange(
 
 const WEEKLY_TOGGLE_RE = /주간 인사이트/;
 
+/** 주간 페이지의 데일리 급등 토글 제목에 적힌 대상일 (없으면 null) */
+export async function readDailyTrendToggleIso(weekPageId: string): Promise<string | null> {
+  const re = /📈\s*데일리\s*급등(?:\s*·\s*(\d{4}-\d{2}-\d{2}))?/;
+  const blocks = await fetchAllBlocks(weekPageId);
+  for (const block of blocks) {
+    if (block.type !== 'toggle') continue;
+    const title = toggleTitle(block);
+    const m = title.match(re);
+    if (m) return m[1] ?? null;
+  }
+  return null;
+}
+
 /** 주간 페이지에서 제목 패턴에 맞는 토글 원문 (없으면 null) */
 export async function readNamedToggle(
   weekPageId: string,

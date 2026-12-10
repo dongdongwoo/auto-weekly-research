@@ -664,9 +664,8 @@ export async function fetchDashboardData(
 
   let dailies: DailyReport[] = [];
   const weeklies: WeeklyReport[] = [];
-  let dailyTrend: DailyTrendReport | null = null;
+  const dailyTrendCandidates: { trendDate: string; trend: DailyTrendReport }[] = [];
   let weeklyTrend: WeeklyTrendReport | null = null;
-  let bestDailyDate = '';
   let bestWeeklyId = '';
 
   for (const week of weeksToLoad) {
@@ -678,12 +677,12 @@ export async function fetchDashboardData(
       const dailyTrendMatch = title.match(DAILY_TREND_RE);
       if (dailyTrendMatch) {
         const trendDate = dailyTrendMatch[1] ?? '';
-        if (!dailyTrend || trendDate >= bestDailyDate) {
-          const parsed = await parseTrendToggle(session, block.id, 'dt');
-          if (parsed?.items.length || parsed?.updatedAt) {
-            dailyTrend = parsed;
-            bestDailyDate = trendDate;
-          }
+        const parsed = await parseTrendToggle(session, block.id, 'dt');
+        if (parsed?.items.length || parsed?.updatedAt) {
+          dailyTrendCandidates.push({
+            trendDate,
+            trend: { ...parsed, targetDate: trendDate || parsed.targetDate },
+          });
         }
         continue;
       }
@@ -736,8 +735,17 @@ export async function fetchDashboardData(
   dailies = mergeDailiesByDate(dailies);
   weeklies.sort((a, b) => b.weekId.localeCompare(a.weekId));
 
-  if (dailyTrend && !dailyTrend.targetDate && dailies[0]) {
-    dailyTrend = { ...dailyTrend, targetDate: dailies[0].date };
+  const latestDaily = dailies[0]?.date ?? '';
+  let dailyTrend: DailyTrendReport | null = null;
+  if (dailyTrendCandidates.length > 0) {
+    dailyTrendCandidates.sort((a, b) => b.trendDate.localeCompare(a.trendDate));
+    const forToday = latestDaily
+      ? dailyTrendCandidates.find((c) => c.trendDate === latestDaily)
+      : undefined;
+    dailyTrend = (forToday ?? (latestDaily ? undefined : dailyTrendCandidates[0]))?.trend ?? null;
+  }
+  if (dailyTrend && !dailyTrend.targetDate && latestDaily) {
+    dailyTrend = { ...dailyTrend, targetDate: latestDaily };
   }
 
   const totalArticles = dailies.reduce((n, d) => n + d.articleCount, 0);

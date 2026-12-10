@@ -3,6 +3,7 @@ import { upsertNamedToggle } from './notion.js';
 import {
   fetchDailyLogsInRange,
   readDailyMarkdown,
+  readDailyTrendToggleIso,
   readNamedToggle,
 } from './notionRead.js';
 import { dailyTrendingPrompt, dailiesLogsToMarkdown, weeklyTrendingPrompt } from './trendPrompts.js';
@@ -25,10 +26,14 @@ export async function refreshDailyTrend(
 ): Promise<void> {
   const { added = 0, force = false } = opts;
   const existing = await readNamedToggle(weekPageId, DAILY_TREND_RE);
+  const trendToggleIso = await readDailyTrendToggleIso(weekPageId);
 
-  if (!force && added === 0 && existing) {
+  if (!force && added === 0 && existing && trendToggleIso === newsIso) {
     console.log(`⏭️ 신규 기사 없음 — 데일리 급등 스냅샷 유지 (${newsIso})`);
     return;
+  }
+  if (trendToggleIso && trendToggleIso !== newsIso) {
+    console.log(`📅 데일리 급등 재생성 — 저장된 ${trendToggleIso} → ${newsIso}`);
   }
 
   const dailyMd = await readDailyMarkdown(weekPageId, newsIso);

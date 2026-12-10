@@ -38,7 +38,15 @@ export function OverviewPanel({
     : dailies.slice(0, 1);
   const weeklyBrief = splitWeeklyBrief(weekly);
   const weeklyTrendTime = updatedTimeOnly(weeklyTrend?.updatedAt);
-  const dailyTrendTime = updatedTimeOnly(stats.dailyTrend?.updatedAt);
+  const todayIso = dailies[0]?.date ?? '';
+  const dailyTrendForToday =
+    stats.dailyTrend &&
+    (!todayIso ||
+      !stats.dailyTrend.targetDate ||
+      stats.dailyTrend.targetDate === todayIso)
+      ? stats.dailyTrend
+      : null;
+  const dailyTrendTime = updatedTimeOnly(dailyTrendForToday?.updatedAt);
   return (
     <div className="overview">
       <header className="overview-hero">
@@ -101,14 +109,16 @@ export function OverviewPanel({
           </div>
           {stats.dailyArticleCount === 0 ? (
             <p className="pulse-empty">오늘 수집된 기사가 없습니다</p>
-          ) : stats.dailyTrend && stats.dailyTrend.items.length > 0 ? (
+          ) : dailyTrendForToday && dailyTrendForToday.items.length > 0 ? (
             <DailyTrendList
-              items={stats.dailyTrend.items}
-              updatedAt={stats.dailyTrend.updatedAt}
+              items={dailyTrendForToday.items}
+              updatedAt={dailyTrendForToday.updatedAt}
               hint={DAILY_TREND_HINT}
             />
           ) : (
-            <p className="pulse-empty">대기 중 · 신규 기사 수집 후 GHA가 Notion에 저장하면 반영</p>
+            <p className="pulse-empty">
+              대기 중 · 오늘({todayIso || '—'}) 24시간 급등 스냅샷은 수집·트렌드 갱신 후 표시됩니다
+            </p>
           )}
         </section>
       </div>
@@ -173,7 +183,7 @@ export function OverviewPanel({
 
       <TrendModals
         weekly={weeklyTrend?.items ?? []}
-        daily={stats.dailyTrend?.items ?? []}
+        daily={dailyTrendForToday?.items ?? []}
         weeklyDailies={weeklyDailies}
         dailyDailies={dailyDailies}
       />
