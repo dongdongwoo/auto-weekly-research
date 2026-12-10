@@ -4,6 +4,10 @@ import { isoWeekId, weekNewsDates } from './kst.js';
 
 const session = getNotionSession();
 let hubPagesCache: HubChildPage[] | null = null;
+
+export function invalidateHubPagesCache() {
+  hubPagesCache = null;
+}
 import { isProductName } from './prompt.js';
 
 type NotionRichText = {
@@ -170,7 +174,13 @@ export async function listHubChildPages(): Promise<HubChildPage[]> {
 
 export async function findWeekPageId(weekId: string): Promise<string | null> {
   const pages = await listHubChildPages();
-  return pages.find((p) => p.weekId === weekId)?.id ?? null;
+  const matches = pages.filter((p) => p.weekId === weekId);
+  if (matches.length > 1) {
+    console.warn(
+      `⚠️ 동일 주간 페이지 ${matches.length}개 (${weekId}) — 첫 항목 사용. Notion에서 빈 페이지는 수동 삭제 권장`,
+    );
+  }
+  return matches[0]?.id ?? null;
 }
 
 type DailyToggle = { iso: string; blockId: string };

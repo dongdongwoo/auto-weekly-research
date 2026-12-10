@@ -74,8 +74,9 @@ async function collectDaily(
   newsIso: string,
   newsHuman: string,
   mode: 'full' | 'incremental',
+  weekPageId?: string,
 ): Promise<number> {
-  const weekPageId = await ensureWeekPage(isoWeekId(newsIso), newsIso);
+  const pageId = weekPageId ?? (await ensureWeekPage(isoWeekId(newsIso), newsIso));
   console.log(
     `📰 수집 대상: ${newsHuman} (${newsIso}) ${mode === 'incremental' ? '증분' : '하루 전체'}`,
   );
@@ -103,7 +104,7 @@ async function collectDaily(
   }
 
   assertSourceLinks(content, mode === 'incremental' ? '시간별 수집' : '일일 리서치');
-  await appendToDailyToggle(weekPageId, newsIso, content);
+  await appendToDailyToggle(pageId, newsIso, content);
   return remainingCount;
 }
 
@@ -180,7 +181,7 @@ async function runHourly() {
   }
   await ensureDailyToggle(weekPageId, today.iso);
 
-  const added = await collectDaily(today.iso, today.human, 'incremental');
+  const added = await collectDaily(today.iso, today.human, 'incremental', weekPageId);
   await refreshTrendSnapshots(weekPageId, today.iso, { added, hour });
 
   if (hour === 9 && isMondayKst()) {
@@ -201,7 +202,7 @@ async function runMorning() {
   console.log(`🌅 오늘(${today.iso}) 전체 수집 후 트렌드·주간 인사이트 갱신`);
   const weekPageId = await ensureWeekPage(isoWeekId(today.iso), today.iso);
   await ensureDailyToggle(weekPageId, today.iso);
-  const added = await collectDaily(today.iso, today.human, 'full');
+  const added = await collectDaily(today.iso, today.human, 'full', weekPageId);
   await refreshTrendSnapshots(weekPageId, today.iso, { added, force: true });
   await refreshWeekly(today.iso, added, true);
 }

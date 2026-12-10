@@ -23,7 +23,8 @@ permissions:
 
 concurrency:
   group: research-pipeline
-  cancel-in-progress: false
+  # hourly ~16분 소요 시 다음 정각과 겹치면 주간 페이지 이중 생성 방지
+  cancel-in-progress: true
 
 jobs:
   run:
