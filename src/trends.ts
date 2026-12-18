@@ -6,7 +6,11 @@ import {
   readDailyTrendToggleIso,
   readNamedToggle,
 } from './notionRead.js';
-import { dailyTrendingPrompt, dailiesLogsToMarkdown, weeklyTrendingPrompt } from './trendPrompts.js';
+import {
+  dailyTrendingPrompt,
+  dailiesLogsToMarkdownForWeekly,
+  weeklyTrendingPrompt,
+} from './trendPrompts.js';
 import { parseTrendMarkdown } from './trendParse.js';
 import { addIsoDays, isoWeekId, kstStamp, kstToday } from './kst.js';
 
@@ -85,23 +89,28 @@ export async function refreshWeeklyTrend(
     return;
   }
 
-  const markdown = dailiesLogsToMarkdown(logs);
   const dateFrom = logs[0].iso;
   const dateTo = logs[logs.length - 1].iso;
+  const markdown = dailiesLogsToMarkdownForWeekly(logs);
   const stamp = kstStamp();
   const prompt = weeklyTrendingPrompt(stamp, dateFrom, dateTo, markdown, WINDOW_DAYS);
 
-  console.log(`📊 주간 상위 LLM — ${dateFrom}~${dateTo} (${logs.length}일)`);
-  const raw = await generateWithSearch(prompt);
-  parseTrendMarkdown(raw, 'wt');
+  console.log(`📊 주간 상위 LLM — ${dateFrom}~${dateTo} (${logs.length}일, 입력 ${markdown.length}자)`);
+  try {
+    const raw = await generateWithSearch(prompt);
+    parseTrendMarkdown(raw, 'wt');
 
-  await upsertNamedToggle(
-    weekPageId,
-    `📈 주간 상위 · ${weekId}`,
-    raw.trim(),
-    WEEKLY_TREND_RE,
-  );
-  console.log('✅ 주간 상위 스냅샷 저장');
+    await upsertNamedToggle(
+      weekPageId,
+      `📈 주간 상위 · ${weekId}`,
+      raw.trim(),
+      WEEKLY_TREND_RE,
+    );
+    console.log('✅ 주간 상위 스냅샷 저장');
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    console.warn(`⚠️ 주간 상위 LLM 실패 — 수집·데일리 급등은 유지됨: ${msg}`);
+  }
 }
 
 /** 수집 후 트렌드 스냅샷 갱신 (GHA 시간별) */

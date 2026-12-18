@@ -248,19 +248,23 @@ export async function fetchDailyLogsInRange(
 ): Promise<{ iso: string; content: string }[]> {
   const pages = await listHubChildPages();
   const weekPages = pages.filter((p) => p.weekId !== null);
-  const logs: { iso: string; content: string }[] = [];
+  /** 동일 주간 페이지가 2개면 같은 날짜 토글이 중복 — 긴 쪽만 유지 */
+  const byIso = new Map<string, string>();
 
   for (const page of weekPages) {
     const toggles = await listDailyToggles(page.id);
     for (const toggle of toggles) {
       if (toggle.iso < fromIso || toggle.iso >= beforeIso) continue;
       const content = await blocksToMarkdown(toggle.blockId);
-      if (content.length > 0) logs.push({ iso: toggle.iso, content });
+      if (content.length === 0) continue;
+      const prev = byIso.get(toggle.iso);
+      if (!prev || content.length > prev.length) byIso.set(toggle.iso, content);
     }
   }
 
-  logs.sort((a, b) => a.iso.localeCompare(b.iso));
-  return logs;
+  return [...byIso.entries()]
+    .map(([iso, content]) => ({ iso, content }))
+    .sort((a, b) => a.iso.localeCompare(b.iso));
 }
 
 const WEEKLY_TOGGLE_RE = /주간 인사이트/;

@@ -13,6 +13,44 @@ export function dailiesLogsToMarkdown(logs: { iso: string; content: string }[]):
     .join('\n\n');
 }
 
+/** 주간 상위 LLM — 제목·요약만 (분석·본문 제외) */
+export function compactDailyLogForTrend(content: string): string {
+  const lines: string[] = [];
+  for (const line of content.split('\n')) {
+    const t = line.trim();
+    if (!t) continue;
+    if (/^#{1,3}\s/.test(t)) lines.push(t);
+    else if (/^\*\*요약\*\*/.test(t)) lines.push(t.length > 320 ? `${t.slice(0, 317)}…` : t);
+  }
+  return lines.join('\n');
+}
+
+const WEEKLY_TREND_INPUT_MAX = 45_000;
+
+/** Prompt is too long 방지 — 최근 일부터 넣고 상한까지만 */
+export function dailiesLogsToMarkdownForWeekly(logs: { iso: string; content: string }[]): string {
+  const sorted = [...logs].sort((a, b) => a.iso.localeCompare(b.iso));
+  const chunks: string[] = [];
+  let total = 0;
+
+  for (let i = sorted.length - 1; i >= 0; i--) {
+    const d = sorted[i];
+    const body = compactDailyLogForTrend(d.content);
+    if (!body.trim()) continue;
+    const chunk = `# ${d.iso}\n\n${body}\n`;
+    if (total + chunk.length > WEEKLY_TREND_INPUT_MAX && chunks.length > 0) break;
+    chunks.unshift(chunk);
+    total += chunk.length;
+  }
+
+  if (chunks.length < sorted.filter((d) => compactDailyLogForTrend(d.content).trim()).length) {
+    console.warn(
+      `주간 상위 입력 축소 — ${sorted.length}일 중 ${chunks.length}일만 프롬프트에 포함 (${total}자)`,
+    );
+  }
+  return chunks.join('\n\n');
+}
+
 export function dailyTrendingPrompt(
   runStamp: string,
   newsDateIso: string,
