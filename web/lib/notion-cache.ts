@@ -1,7 +1,6 @@
 import './load-env';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { headers } from 'next/headers';
 import { fetchDashboardData } from './notion-blocks';
 import { parseSnapshotJson } from './snapshot-parse';
 import type { DashboardData } from './types';
@@ -51,24 +50,6 @@ function snapshotAgeMs(data: DashboardData): number {
   return Number.isNaN(t) ? 0 : t;
 }
 
-function normalizeSiteBase(host: string): string {
-  const trimmed = host.trim();
-  if (trimmed.startsWith('http')) return trimmed.replace(/\/$/, '');
-  return `https://${trimmed.replace(/\/$/, '')}`;
-}
-
-async function fetchSnapshotFromBase(base: string): Promise<DashboardData | null> {
-  try {
-    const res = await fetch(`${normalizeSiteBase(base)}/dashboard.snapshot.json`, {
-      cache: 'no-store',
-    });
-    if (!res.ok) return null;
-    return parseSnapshotJson(await res.text());
-  } catch {
-    return null;
-  }
-}
-
 async function readPublicSnapshotFromDisk(): Promise<DashboardData | null> {
   try {
     const raw = await fs.readFile(SNAPSHOT_FILE, 'utf8');
@@ -78,43 +59,12 @@ async function readPublicSnapshotFromDisk(): Promise<DashboardData | null> {
   }
 }
 
-/** ISR 서버리스 번들에 public/ 이 없을 때 — 요청 호스트·CDN URL로 읽기 */
-async function readPublicSnapshotFromCdn(): Promise<DashboardData | null> {
-  const bases: string[] = [];
-
-  try {
-    const h = await headers();
-    const host = h.get('x-forwarded-host') ?? h.get('host');
-    const proto = h.get('x-forwarded-proto') ?? 'https';
-    if (host) bases.push(`${proto}://${host}`);
-  } catch {
-    /* build time 등 headers 없음 */
-  }
-
-  for (const raw of [
-    process.env.NEXT_PUBLIC_SITE_URL,
-    process.env.VERCEL_PROJECT_PRODUCTION_URL,
-    process.env.VERCEL_URL,
-  ]) {
-    if (raw?.trim()) bases.push(raw.trim());
-  }
-
-  const seen = new Set<string>();
-  for (const base of bases) {
-    const key = normalizeSiteBase(base);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const data = await fetchSnapshotFromBase(key);
-    if (data) return data;
-  }
-  return null;
-}
-
+/**
+ * 스냅샷은 빌드 시점에 디스크에서만 읽는다.
+ * 페이지는 정적 export 라 런타임 서버(함수·ISR)가 없다 — 자기 사이트 CDN 을 다시 fetch 하지 않는다.
+ */
 async function readPublicSnapshot(): Promise<DashboardData | null> {
-  const fromDisk = await readPublicSnapshotFromDisk();
-  if (fromDisk) return fromDisk;
-  if (IS_VERCEL) return readPublicSnapshotFromCdn();
-  return null;
+  return readPublicSnapshotFromDisk();
 }
 
 async function readDisk(): Promise<CacheEntry | null> {

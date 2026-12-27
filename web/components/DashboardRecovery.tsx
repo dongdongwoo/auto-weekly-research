@@ -18,7 +18,7 @@ type Props = {
 };
 
 /**
- * Vercel ISR/서버리스에서 fs.readFile 실패 등으로 SSR이 깨져도,
+ * 빌드 시점에 스냅샷을 못 읽어 정적 페이지가 비어 있어도,
  * CDN의 dashboard.snapshot.json 으로 클라이언트에서 복구.
  */
 export function DashboardRecovery({ initialError }: Props) {

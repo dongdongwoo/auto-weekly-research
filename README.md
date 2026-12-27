@@ -82,7 +82,9 @@ npm run dev                  # http://localhost:3000
 2. Vercel **환경 변수 불필요** — `public/dashboard.snapshot.json` 만 읽음 (GHA가 매시 커밋)
 3. LLM·Notion 키는 **GitHub Actions Secrets** 전용
 
-데이터 흐름: GHA 매시 `collect → trends → export:dashboard → git push` → Vercel 자동 배포. ISR 30분 (`revalidate = 1800`).
+데이터 흐름: GHA 매시 `collect → trends → export:dashboard → git push` → Vercel 자동 배포.
+
+**정적 export 전용** (`next.config.ts` 의 `output: 'export'`) — 빌드가 `out/` 에 HTML·JS·CSS 만 만들고, Vercel 은 함수·ISR 없이 CDN 정적 파일로만 서빙합니다. 데이터는 스냅샷 커밋마다 재빌드로 갱신되므로 `revalidate`(ISR)·서버 함수·`next/headers` 는 쓰지 않습니다. 페이지 1장이 약 15MB 라 ISR 로 서빙하면 CDN 캐시가 빌 때마다(매시 배포 직후 등) 그만큼이 Fast Origin Transfer 로 잡혀, Hobby 한도(월 10GB)를 열흘 남짓이면 넘겨 프로젝트가 30일 정지됩니다(2026-10, 2026-12 두 차례 발생).
 
 탭: **이번 주**(살아있는 인사이트) · **데일리** · **아카이브**(지난 주)
 
