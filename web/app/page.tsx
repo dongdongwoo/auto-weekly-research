@@ -2,8 +2,10 @@ import { getCachedDashboardData } from '@/lib/notion-cache';
 import { Dashboard } from '@/components/Dashboard';
 import { DashboardRecovery } from '@/components/DashboardRecovery';
 
-/** ISR — CDN 캐시 30분 */
-export const revalidate = 1800;
+/**
+ * 빌드 시점에 한 번만 렌더링하는 정적 페이지 (next.config.ts 의 output: 'export').
+ * 데이터는 스냅샷 커밋 → 재배포로만 바뀌므로 revalidate(ISR) 는 쓰지 않는다.
+ */
 export const dynamic = 'force-static';
 
 export default async function HomePage() {
